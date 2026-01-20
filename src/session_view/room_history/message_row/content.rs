@@ -198,6 +198,7 @@ impl MessageContent {
                         replied_to_event.content.can_show_header(),
                     );
                     reply.set_related_content_sender(replied_to_sender.upcast_ref());
+                    reply.set_related_event_id(event.reply_to_id());
                     reply.related_content().build_content(
                         replied_to_event.content,
                         ContentFormat::Compact,
