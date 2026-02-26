@@ -24,7 +24,8 @@ pub(crate) const APP_NAME: &str = "Fractal";
 /// The URL of the homepage of the application.
 pub(crate) const APP_HOMEPAGE_URL: &str = "https://gitlab.gnome.org/World/fractal/";
 /// The URL of the icon of the application.
-pub(crate) const APP_ICON_URL: &str = "https://gitlab.gnome.org/uploads/-/system/project/avatar/147/fractal-avatar.png";
+pub(crate) const APP_ICON_URL: &str =
+    "https://gitlab.gnome.org/uploads/-/system/project/avatar/147/fractal-avatar.png";
 
 mod imp {
     use std::cell::Cell;
