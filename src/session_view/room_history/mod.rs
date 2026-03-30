@@ -18,6 +18,7 @@ mod event_row;
 mod member_timestamp;
 mod message_row;
 mod message_toolbar;
+mod pinned_events_bar;
 mod read_receipts_list;
 mod state;
 mod title;
@@ -30,6 +31,7 @@ use self::{
     event_row::EventRow,
     message_row::MessageRow,
     message_toolbar::MessageToolbar,
+    pinned_events_bar::PinnedEventsBar,
     read_receipts_list::ReadReceiptsList,
     state::{StateGroupRow, StateRow},
     title::RoomHistoryTitle,
@@ -77,6 +79,8 @@ mod imp {
         room_menu: TemplateChild<gtk::MenuButton>,
         #[template_child]
         pending_knocks_banner: TemplateChild<adw::Banner>,
+        #[template_child]
+        pinned_events_bar: TemplateChild<PinnedEventsBar>,
         #[template_child]
         listview: TemplateChild<gtk::ListView>,
         #[template_child]
@@ -137,6 +141,7 @@ mod imp {
         #[allow(clippy::too_many_lines)]
         fn class_init(klass: &mut Self::Class) {
             VerificationInfoBar::ensure_type();
+            PinnedEventsBar::ensure_type();
 
             Self::bind_template(klass);
             Self::bind_template_callbacks(klass);
@@ -830,15 +835,53 @@ mod imp {
 
         /// Scroll to the event with the given identifier.
         fn scroll_to_event(&self, key: &TimelineEventItemId) {
-            let Some(timeline) = self.timeline.obj() else {
-                return;
-            };
-
-            if let Some(pos) = timeline.find_event_position(key) {
-                let pos = pos as u32;
+            let grouping_model = self.grouping_model();
+            let pos = (0..grouping_model.n_items()).find(|&i| {
+                grouping_model
+                    .item(i)
+                    .and_downcast::<Event>()
+                    .is_some_and(|e| e.matches_identifier(key))
+            });
+            if let Some(pos) = pos {
                 self.listview
                     .scroll_to(pos, gtk::ListScrollFlags::FOCUS, None);
+                self.schedule_event_highlight(key.clone());
             }
+        }
+
+        /// Briefly flash the highlight CSS class on the matching event row.
+        fn schedule_event_highlight(&self, key: TimelineEventItemId) {
+            let listview = self.listview.downgrade();
+            glib::timeout_add_local_once(Duration::from_millis(200), move || {
+                let Some(listview) = listview.upgrade() else {
+                    return;
+                };
+                let mut w = listview.first_child();
+                while let Some(item_widget) = w {
+                    w = item_widget.next_sibling();
+                    let Some(event_row) = item_widget.first_child().and_downcast::<EventRow>()
+                    else {
+                        continue;
+                    };
+                    let Some(event) = event_row.event() else {
+                        continue;
+                    };
+                    if event.matches_identifier(&key) {
+                        event_row.add_css_class("highlight");
+                        glib::timeout_add_local_once(
+                            Duration::from_millis(1500),
+                            clone!(
+                                #[weak]
+                                event_row,
+                                move || {
+                                    event_row.remove_css_class("highlight");
+                                }
+                            ),
+                        );
+                        break;
+                    }
+                }
+            });
         }
 
         /// The ancestor window of the room history.

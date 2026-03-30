@@ -79,6 +79,10 @@ template $ContentRoomHistory: Adw.Bin {
         button-clicked => $view_pending_knocks() swapped;
       }
 
+      $ContentPinnedEventsBar pinned_events_bar {
+        room: bind template.timeline as <$Timeline>.room;
+      }
+
       Gtk.Stack stack {
         transition-type: crossfade;
 

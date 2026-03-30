@@ -1,0 +1,74 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $ContentPinnedEventsBar: Adw.Bin {
+  styles [
+    "info",
+  ]
+
+  Gtk.Revealer revealer {
+    child: Gtk.Box {
+      Gtk.Image {
+        icon-name: "view-pin-symbolic";
+        margin-start: 12;
+        valign: center;
+      }
+
+      Gtk.Box {
+        hexpand: true;
+        valign: center;
+        margin-start: 6;
+
+        Gtk.Label label {
+          halign: start;
+          hexpand: true;
+          ellipsize: end;
+          single-line-mode: true;
+
+          styles [
+            "body",
+          ]
+        }
+
+        Gtk.GestureClick {
+          pressed => $handle_click() swapped;
+        }
+      }
+
+      Gtk.Label position_label {
+        margin-start: 6;
+        valign: center;
+
+        styles [
+          "dim-label",
+          "caption",
+        ]
+      }
+
+      Gtk.Button prev_btn {
+        icon-name: "go-previous-symbolic";
+        valign: center;
+        tooltip-text: _("Previous Pinned Message");
+        clicked => $show_previous() swapped;
+
+        styles [
+          "flat",
+          "circular",
+        ]
+      }
+
+      Gtk.Button next_btn {
+        icon-name: "go-next-symbolic";
+        valign: center;
+        margin-end: 6;
+        tooltip-text: _("Next Pinned Message");
+        clicked => $show_next() swapped;
+
+        styles [
+          "flat",
+          "circular",
+        ]
+      }
+    };
+  }
+}

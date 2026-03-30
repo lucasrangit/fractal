@@ -58,6 +58,18 @@ template $ContentMessageRow: Adw.Bin {
           "dimmed",
         ]
       }
+
+      Gtk.Image pin_icon {
+        icon-name: "view-pin-symbolic";
+        pixel-size: 14;
+        visible: false;
+        valign: center;
+        tooltip-text: _("Pinned");
+
+        styles [
+          "dimmed",
+        ]
+      }
     }
 
     $ContentMessageContent content {

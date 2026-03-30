@@ -51,6 +51,8 @@ mod imp {
         #[template_child]
         timestamp: TemplateChild<gtk::Label>,
         #[template_child]
+        pin_icon: TemplateChild<gtk::Image>,
+        #[template_child]
         content: TemplateChild<MessageContent>,
         #[template_child]
         message_state: TemplateChild<MessageStateStack>,
@@ -60,6 +62,8 @@ mod imp {
         read_receipts: TemplateChild<ReadReceiptsList>,
         binding: RefCell<Option<glib::Binding>>,
         system_settings_handler: RefCell<Option<glib::SignalHandlerId>>,
+        /// Signal handler for Room's pinned-events-changed signal.
+        pinned_handler: RefCell<Option<glib::SignalHandlerId>>,
         /// The event that is presented.
         #[property(get, set = Self::set_event, explicit_notify)]
         event: BoundObject<Event>,
@@ -132,6 +136,12 @@ mod imp {
             if let Some(handler) = self.system_settings_handler.take() {
                 Application::default().system_settings().disconnect(handler);
             }
+
+            if let Some(handler) = self.pinned_handler.take()
+                && let Some(event) = self.event.obj()
+            {
+                event.room().disconnect(handler);
+            }
         }
     }
 
@@ -143,6 +153,13 @@ mod imp {
         /// Set the event that is presented.
         fn set_event(&self, event: Event) {
             let obj = self.obj();
+
+            // Disconnect pinned handler from the previous event's room.
+            if let Some(handler) = self.pinned_handler.take()
+                && let Some(prev_event) = self.event.obj()
+            {
+                prev_event.room().disconnect(handler);
+            }
 
             // Remove signals and bindings from the previous event.
             self.event.disconnect_signals();
@@ -186,6 +203,15 @@ mod imp {
                 }
             ));
 
+            let pinned_handler = event.room().connect_pinned_events_changed(clone!(
+                #[weak(rename_to = imp)]
+                self,
+                move |_| {
+                    imp.update_pin_indicator();
+                }
+            ));
+            self.pinned_handler.replace(Some(pinned_handler));
+
             self.reactions
                 .set_reaction_list(&event.room().get_or_create_members(), &event.reactions());
             self.read_receipts.set_source(event.read_receipts());
@@ -203,6 +229,17 @@ mod imp {
             self.update_content();
             self.update_header();
             self.update_timestamp();
+            self.update_pin_indicator();
+        }
+
+        /// Update the pin icon visibility for the current event.
+        fn update_pin_indicator(&self) {
+            let is_pinned = self
+                .event
+                .obj()
+                .and_then(|e| e.event_id().map(|id| e.room().is_event_pinned(&id)))
+                .unwrap_or(false);
+            self.pin_icon.set_visible(is_pinned);
         }
 
         /// The sender of the event that is presented.
