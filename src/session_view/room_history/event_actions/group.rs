@@ -241,6 +241,36 @@ pub(crate) trait EventActionsGroup: ObjectSubclass {
                 .build()]);
         }
 
+        // Pin/Unpin message.
+        if has_event_id && permissions.can_pin_events() {
+            let event_id = event.event_id().unwrap();
+            if room.is_event_pinned(&event_id) {
+                action_group.add_action_entries([gio::ActionEntry::builder("unpin")
+                    .activate(clone!(
+                        #[weak(rename_to = imp)]
+                        self,
+                        move |_, _, _| {
+                            spawn!(async move {
+                                imp.unpin_message().await;
+                            });
+                        }
+                    ))
+                    .build()]);
+            } else {
+                action_group.add_action_entries([gio::ActionEntry::builder("pin")
+                    .activate(clone!(
+                        #[weak(rename_to = imp)]
+                        self,
+                        move |_, _, _| {
+                            spawn!(async move {
+                                imp.pin_message().await;
+                            });
+                        }
+                    ))
+                    .build()]);
+            }
+        }
+
         self.add_message_actions(action_group, room, event);
     }
 
@@ -592,6 +622,44 @@ pub(crate) trait EventActionsGroup: ObjectSubclass {
 
         if event.room().redact(&[event_id], None).await.is_err() {
             toast!(obj, gettext("Could not remove message"));
+        }
+    }
+
+    /// Pin the event of this row.
+    async fn pin_message(&self)
+    where
+        Self::Type: IsA<gtk::Widget>,
+    {
+        let Some(event) = self.event() else {
+            error!("Could not pin timeline item that is not an event");
+            return;
+        };
+        let Some(event_id) = event.event_id() else {
+            error!("Event to pin does not have an event ID");
+            return;
+        };
+
+        if event.room().pin_event(event_id).await.is_err() {
+            toast!(self.obj(), gettext("Could not pin message"));
+        }
+    }
+
+    /// Unpin the event of this row.
+    async fn unpin_message(&self)
+    where
+        Self::Type: IsA<gtk::Widget>,
+    {
+        let Some(event) = self.event() else {
+            error!("Could not unpin timeline item that is not an event");
+            return;
+        };
+        let Some(event_id) = event.event_id() else {
+            error!("Event to unpin does not have an event ID");
+            return;
+        };
+
+        if event.room().unpin_event(&event_id).await.is_err() {
+            toast!(self.obj(), gettext("Could not unpin message"));
         }
     }
 

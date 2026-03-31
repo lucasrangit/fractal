@@ -21,10 +21,14 @@ use ruma::{
         error::{ErrorKind, LimitExceededErrorData, RetryAfter},
         receipt::create_receipt::v3::ReceiptType as ApiReceiptType,
     },
-    events::room::{
-        guest_access::GuestAccess,
-        history_visibility::HistoryVisibility,
-        member::{MembershipState, RoomMemberEventContent, SyncRoomMemberEvent},
+    events::{
+        SyncStateEvent,
+        room::{
+            guest_access::GuestAccess,
+            history_visibility::HistoryVisibility,
+            member::{MembershipState, RoomMemberEventContent, SyncRoomMemberEvent},
+            pinned_events::RoomPinnedEventsEventContent,
+        },
     },
     room_version_rules::RoomVersionRules,
 };
@@ -230,6 +234,10 @@ mod imp {
         /// Whether we already attempted an auto-join.
         #[property(get)]
         attempted_auto_join: Cell<bool>,
+        /// The cached list of pinned event IDs.
+        pub(super) pinned_event_ids: RefCell<Vec<OwnedEventId>>,
+        /// Drop guard for the pinned events event handler.
+        pinned_events_drop_guard: OnceCell<EventHandlerDropGuard>,
     }
 
     #[glib::object_subclass]
@@ -242,8 +250,12 @@ mod imp {
     #[glib::derived_properties]
     impl ObjectImpl for Room {
         fn signals() -> &'static [Signal] {
-            static SIGNALS: LazyLock<Vec<Signal>> =
-                LazyLock::new(|| vec![Signal::builder("room-forgotten").build()]);
+            static SIGNALS: LazyLock<Vec<Signal>> = LazyLock::new(|| {
+                vec![
+                    Signal::builder("room-forgotten").build(),
+                    Signal::builder("pinned-events-changed").build(),
+                ]
+            });
             SIGNALS.as_ref()
         }
     }
@@ -300,6 +312,7 @@ mod imp {
                         imp.live_timeline().set_preload(preload);
 
                         imp.permissions.init(&imp.obj()).await;
+                        imp.init_pinned_events().await;
                     }
                 )
             );
@@ -1387,6 +1400,70 @@ mod imp {
                 .expect("typing drop guard is uninitialized");
         }
 
+        /// Initialize the pinned events handler.
+        async fn init_pinned_events(&self) {
+            self.update_pinned_events().await;
+
+            let matrix_room = self.matrix_room();
+            let obj_weak = glib::SendWeakRef::from(self.obj().downgrade());
+            let handle = matrix_room.add_event_handler(
+                move |_event: SyncStateEvent<RoomPinnedEventsEventContent>| {
+                    let obj_weak = obj_weak.clone();
+                    async move {
+                        let ctx = glib::MainContext::default();
+                        ctx.spawn(async move {
+                            spawn!(async move {
+                                if let Some(obj) = obj_weak.upgrade() {
+                                    obj.imp().update_pinned_events().await;
+                                }
+                            });
+                        });
+                    }
+                },
+            );
+
+            let drop_guard = matrix_room.client().event_handler_drop_guard(handle);
+            self.pinned_events_drop_guard
+                .set(drop_guard)
+                .expect("pinned events drop guard is uninitialized");
+        }
+
+        /// Update the pinned events list from the store.
+        async fn update_pinned_events(&self) {
+            let matrix_room = self.matrix_room().clone();
+            let handle = spawn_tokio!(async move {
+                matrix_room
+                    .get_state_event_static::<RoomPinnedEventsEventContent>()
+                    .await
+            });
+
+            let raw_event = match handle.await.unwrap() {
+                Ok(Some(RawSyncOrStrippedState::Sync(raw_event))) => raw_event,
+                Ok(_) => {
+                    // No pinned events or not a joined room.
+                    self.pinned_event_ids.replace(Vec::new());
+                    self.obj().emit_by_name::<()>("pinned-events-changed", &[]);
+                    return;
+                }
+                Err(error) => {
+                    error!("Could not get pinned events state event: {error}");
+                    return;
+                }
+            };
+
+            let pinned = match raw_event.deserialize() {
+                Ok(SyncStateEvent::Original(event)) => event.content.pinned,
+                Ok(_) => Vec::new(),
+                Err(error) => {
+                    error!("Could not deserialize pinned events state event: {error}");
+                    return;
+                }
+            };
+
+            self.pinned_event_ids.replace(pinned);
+            self.obj().emit_by_name::<()>("pinned-events-changed", &[]);
+        }
+
         /// Update the typing list with the given user IDs.
         fn update_typing_list(&self, typing_user_ids: Vec<OwnedUserId>) {
             let Some(session) = self.session.upgrade() else {
@@ -2239,6 +2316,80 @@ impl Room {
     /// Update the successor of this room.
     pub(crate) fn update_successor(&self) {
         self.imp().update_successor();
+    }
+
+    /// The cached list of pinned event IDs.
+    pub(crate) fn pinned_event_ids(&self) -> Vec<OwnedEventId> {
+        self.imp().pinned_event_ids.borrow().clone()
+    }
+
+    /// Whether the event with the given ID is pinned.
+    pub(crate) fn is_event_pinned(&self, event_id: &EventId) -> bool {
+        self.imp()
+            .pinned_event_ids
+            .borrow()
+            .iter()
+            .any(|id| id == event_id)
+    }
+
+    /// Connect to the signal emitted when the pinned events changed.
+    pub(crate) fn connect_pinned_events_changed<F: Fn(&Self) + 'static>(
+        &self,
+        f: F,
+    ) -> glib::SignalHandlerId {
+        self.connect_closure(
+            "pinned-events-changed",
+            true,
+            closure_local!(move |obj: Self| {
+                f(&obj);
+            }),
+        )
+    }
+
+    /// Pin an event in this room.
+    pub(crate) async fn pin_event(&self, event_id: OwnedEventId) -> Result<(), ()> {
+        let mut pinned_ids = self.imp().pinned_event_ids.borrow().clone();
+
+        if pinned_ids.contains(&event_id) {
+            return Ok(());
+        }
+
+        pinned_ids.push(event_id);
+
+        let content = RoomPinnedEventsEventContent::new(pinned_ids);
+        let matrix_room = self.matrix_room().clone();
+        let handle = spawn_tokio!(async move { matrix_room.send_state_event(content).await });
+
+        match handle.await.expect("task was not aborted") {
+            Ok(_) => Ok(()),
+            Err(error) => {
+                error!("Could not pin event: {error}");
+                Err(())
+            }
+        }
+    }
+
+    /// Unpin an event in this room.
+    pub(crate) async fn unpin_event(&self, event_id: &EventId) -> Result<(), ()> {
+        let mut pinned_ids = self.imp().pinned_event_ids.borrow().clone();
+
+        let Some(pos) = pinned_ids.iter().position(|id| id == event_id) else {
+            return Ok(());
+        };
+
+        pinned_ids.remove(pos);
+
+        let content = RoomPinnedEventsEventContent::new(pinned_ids);
+        let matrix_room = self.matrix_room().clone();
+        let handle = spawn_tokio!(async move { matrix_room.send_state_event(content).await });
+
+        match handle.await.expect("task was not aborted") {
+            Ok(_) => Ok(()),
+            Err(error) => {
+                error!("Could not unpin event: {error}");
+                Err(())
+            }
+        }
     }
 
     /// Connect to the signal emitted when the room was forgotten.
