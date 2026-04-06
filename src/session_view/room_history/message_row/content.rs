@@ -297,6 +297,7 @@ trait MessageContentContainer: ChildPropertyExt {
                         },
                     );
                 }
+                MsgLikeKind::Poll(_) => {}
                 MsgLikeKind::Sticker(sticker) => {
                     self.build_media_message_content(
                         sticker.content().clone().into(),
