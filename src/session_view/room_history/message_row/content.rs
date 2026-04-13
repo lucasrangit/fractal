@@ -1,7 +1,7 @@
 use adw::{prelude::*, subclass::prelude::*};
 use gettextrs::gettext;
 use gtk::{gdk, glib, glib::clone};
-use matrix_sdk_ui::timeline::{MsgLikeKind, TimelineDetails, TimelineItemContent};
+use matrix_sdk_ui::timeline::{MsgLikeKind, PollState, TimelineDetails, TimelineItemContent};
 use ruma::{OwnedEventId, OwnedTransactionId, events::room::message::MessageType};
 use tracing::{error, warn};
 
@@ -11,6 +11,7 @@ use super::{
     file::MessageFile,
     info::{MessageInfo, MessageInfoIcon},
     location::MessageLocation,
+    poll::MessagePoll,
     reply::MessageReply,
     text::MessageText,
     visual_media::MessageVisualMedia,
@@ -297,7 +298,9 @@ trait MessageContentContainer: ChildPropertyExt {
                         },
                     );
                 }
-                MsgLikeKind::Poll(_) => {}
+                MsgLikeKind::Poll(poll_state) => {
+                    self.build_poll_content(poll_state, format, &room);
+                }
                 MsgLikeKind::Sticker(sticker) => {
                     self.build_media_message_content(
                         sticker.content().clone().into(),
@@ -469,6 +472,12 @@ trait MessageContentContainer: ChildPropertyExt {
                 widget.set_media_message(sticker.into(), room, format, cache_key);
             }
         }
+    }
+
+    /// Build the content widget for a poll.
+    fn build_poll_content(&self, poll_state: PollState, format: ContentFormat, room: &Room) {
+        let widget = self.child_or_default::<MessagePoll>();
+        widget.set_poll(poll_state.clone(), room, format);
     }
 }
 

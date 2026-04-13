@@ -477,3 +477,35 @@ button.send-text-message-button image {
 .composer-replacement {
   margin: 12px;
 }
+
+.poll-row {
+  min-height: 50px;
+  > box {
+    padding: 6px;
+
+    > levelbar {
+      padding: 6px;
+      padding-top: 0px;
+    }
+
+    > box {
+      padding: 6px;
+    }
+
+    > box > checkbutton {
+      &:dir(ltr) { margin-right: 6px; }
+      &:dir(rtl) { margin-left: 6px; }
+      border-spacing: 6px;
+    }
+
+   > box > box.title {
+      border-spacing: 3px;
+      padding: 0;
+    }
+  }
+}
+
+
+
+
+
