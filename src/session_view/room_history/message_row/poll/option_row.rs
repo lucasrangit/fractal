@@ -1,8 +1,11 @@
 use adw::{prelude::*, subclass::prelude::*};
-use gtk::{glib, glib::clone};
+use gtk::{gio, glib, glib::clone};
 
 use super::{poll_option::PollOption, voters_list::VoterList};
-use crate::{i18n::ngettext_f, utils::bool_to_accessible_tristate};
+use crate::{
+    components::OverlappingAvatars, i18n::ngettext_f, session::Member, session_view::PillSourceExt,
+    utils::bool_to_accessible_tristate,
+};
 
 mod imp {
     use std::cell::{Cell, RefCell};
@@ -23,6 +26,8 @@ mod imp {
         /// The label of the option text, shown to user.
         #[template_child]
         option_label: TemplateChild<gtk::Label>,
+        #[template_child]
+        voter_avatars: TemplateChild<OverlappingAvatars>,
         /// If the user can view the results of the poll before it ends or not.
         #[property(get, set = Self::set_disclosed, explicit_notify)]
         disclosed: Cell<bool>,
@@ -159,6 +164,21 @@ mod imp {
             self.obj().notify_winner();
         }
 
+        /// Set the voters on a poll and setup
+        /// the avatars on the rows.
+        pub(crate) fn setup_voters(&self, members: Vec<Member>) {
+            self.voters.update(members.clone());
+
+            let voters_list = gio::ListStore::new::<Member>();
+            voters_list.extend_from_slice(members.as_slice());
+
+            self.voter_avatars.bind_model(Some(&voters_list), |item| {
+                item.downcast_ref::<Member>()
+                    .expect("typing list item should be a member")
+                    .avatar_data()
+            });
+        }
+
         /// Select the poll when it is activated using the keyboard
         pub(crate) fn activate_option_row(&self) {
             self.check.activate();
@@ -203,6 +223,12 @@ impl OptionRow {
     /// Set answer the poll represents.
     pub fn activate_option_row(&self) {
         self.imp().activate_option_row();
+    }
+
+    /// Set the voters on a poll and setup
+    /// the avatars on the rows.
+    pub fn setup_voters(&self, members: Vec<Member>) {
+        self.imp().setup_voters(members);
     }
 }
 

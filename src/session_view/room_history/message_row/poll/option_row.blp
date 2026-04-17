@@ -56,6 +56,14 @@ template $ContentPollOptionRow: ListBoxRow {
           }
         }
 
+        $OverlappingAvatars voter_avatars {
+          avatar-size: 20;
+          spacing: 2;
+          max-avatars: 5;
+          accessible-role: presentation;
+          visible: bind $view_results(template.disclosed, template.finished) as <bool>;
+        }
+
         Label vote_count_label {
           label: bind $format_count_label(template.voters as <$VoterList>.n-items);
           visible: bind $view_results(template.disclosed, template.finished);

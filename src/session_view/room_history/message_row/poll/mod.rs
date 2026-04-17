@@ -218,7 +218,7 @@ mod imp {
                             member
                         })
                         .collect::<Vec<_>>();
-                    row.voters().update(members);
+                    row.setup_voters(members);
 
                     // Determine if this option has has an equal amount or
                     // more votes then all other options in the poll
