@@ -8,19 +8,46 @@ template $ContentMessagePoll: Box {
     "header",
   ]
 
-  Box title_box {
-    spacing: 6;
-    orientation: vertical;
+  Label question {
+    label: bind template.question;
+    hexpand: true;
+    xalign: 0;
+    wrap: true;
+    wrap-mode: word_char;
 
-    Label question {
-      label: bind template.question;
-      hexpand: true;
+    styles [
+      "heading",
+    ]
+  }
+
+  Box {
+    spacing: 6;
+
+    Label undisclosed_info {
+      label: _("Results will be visible when the poll ends");
       xalign: 0;
       wrap: true;
       wrap-mode: word_char;
+      visible: bind $show_undisclosed_label(template.disclosed, template.finished);
+      hexpand: true;
 
       styles [
-        "heading",
+        "dimmed",
+        "body",
+      ]
+    }
+
+    Label finished_info {
+      label: bind $format_end_label(template.end-timestamp);
+      xalign: 0;
+      wrap: true;
+      wrap-mode: word_char;
+      visible: bind template.finished;
+      hexpand: true;
+
+      styles [
+        "dimmed",
+        "body",
       ]
     }
 
@@ -37,21 +64,9 @@ template $ContentMessagePoll: Box {
     }
   }
 
-  Label undisclosed_info {
-    label: _("Results will be visible when the poll ends");
-    xalign: 0;
-    wrap: true;
-    wrap-mode: word_char;
-    visible: bind template.disclosed inverted;
-
-    styles [
-      "dimmed",
-      "body",
-    ]
-  }
-
   Box {
     orientation: vertical;
+
     ListBox options_listbox {
       selection-mode: none;
       row-activated => $on_options_row_activated() swapped;

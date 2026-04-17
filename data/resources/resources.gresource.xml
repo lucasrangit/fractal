@@ -8,6 +8,7 @@
     <file preprocess="xml-stripblanks">icons/scalable/actions/about-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/add-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/attachment-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/circle-check-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/close-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/copy-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/edit-symbolic.svg</file>

@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use adw::{prelude::*, subclass::prelude::*};
+use gettextrs::gettext;
 use gtk::{gio, glib, glib::clone};
 use matrix_sdk_ui::timeline::PollState;
 use ruma::{
@@ -16,8 +17,9 @@ mod voters_list;
 use self::{option_row::OptionRow, poll_option::PollOption};
 use super::ContentFormat;
 use crate::{
-    i18n::ngettext_f,
+    i18n::{gettext_f, ngettext_f},
     session::{Member, Room, User},
+    utils::matrix::timestamp_to_date,
 };
 
 mod imp {
@@ -35,8 +37,6 @@ mod imp {
     pub struct MessagePoll {
         #[template_child]
         options_listbox: TemplateChild<gtk::ListBox>,
-        #[template_child]
-        title_box: TemplateChild<gtk::Box>,
         #[property(get, set = Self::set_question, explicit_notify)]
         question: RefCell<Option<String>>,
         /// If the user can view the results of the poll before it ends or not.
@@ -55,6 +55,12 @@ mod imp {
         /// Whether to display this poll message in a compact format.
         #[property(get)]
         compact: Cell<bool>,
+        /// If the poll is finished, and can no longer be voted on.
+        #[property(get, set = Self::set_finished, explicit_notify)]
+        finished: Cell<bool>,
+        /// Timestamp the poll was ended as a `GDateTime`, if any.
+        #[property(get, explicit_notify)]
+        end_timestamp: RefCell<Option<glib::DateTime>>,
         /// The room where the poll was sent.
         room: glib::WeakRef<Room>,
         /// The current poll state.
@@ -114,14 +120,43 @@ mod imp {
 
         /// Format total votes cast label.
         #[template_callback]
-        fn format_votes_cast_label(&self, total_votes: u32) -> String {
+        fn format_votes_cast_label(&self, _total_votes: u32) -> String {
             ngettext_f(
                 // Translators: Do NOT translate the content between '{' and '}',
                 // this is a variable name.
                 "1 Vote Cast",
                 "{total_votes} Votes Cast",
-                total_votes,
-                &[("total_votes", &total_votes.to_string())],
+                self.total_votes.get(),
+                &[("total_votes", &self.total_votes.get().to_string())],
+            )
+        }
+
+        /// Show the undisclosed label if the poll is not disclosed
+        /// and has not been ended.
+        #[template_callback]
+        fn show_undisclosed_label(&self, _disclosed: bool, _finished: bool) -> bool {
+            !self.disclosed.get() && !self.finished.get()
+        }
+
+        #[template_callback]
+        fn format_end_label(&self, _timestamp: Option<glib::DateTime>) -> String {
+            let Some(ref time) = *self.end_timestamp.borrow() else {
+                // No timestamp.
+                return gettext("Poll ended");
+            };
+
+            let datetime = time
+                .to_local()
+                .and_then(|local_timestamp| local_timestamp.format("%a %H:%M %P"))
+                // Fallback to the timestamp in seconds.
+                .map_or_else(|_| time.second().to_string(), String::from);
+
+            gettext_f(
+                // Translators: Do NOT translate the content between '{' and '}',
+                // this is the date the poll ended, formatted as
+                // the abbreviated weekday name, and time in 12h format.
+                "Poll ended on {date}",
+                &[("date", &datetime)],
             )
         }
 
@@ -148,6 +183,7 @@ mod imp {
             row.set_action_name(Some("option.vote"));
             row.set_action_target_value(Some(&pos.to_variant()));
             row.set_disclosed(self.disclosed.get());
+            row.set_finished(self.finished.get());
 
             let room = self
                 .room
@@ -158,8 +194,8 @@ mod imp {
                 .as_ref()
                 .expect("Could not found corresponding poll state to create poll row");
 
-            // Set voter list if option is disclosed.
-            if self.disclosed.get() {
+            // Set voter list if option is disclosed, or if poll has finished.
+            if self.disclosed.get() || self.finished.get() {
                 let option_id = option.id();
                 if let Some(valid_option_id) = option_id {
                     let user_ids = state.results().votes[valid_option_id.as_str()].clone();
@@ -170,7 +206,7 @@ mod imp {
                                 &room,
                                 <&UserId>::try_from(user_id.as_str())
                                     .expect("user ID can not be created")
-                                    .into(),
+                                    .to_owned(),
                             );
 
                             // Set selected option if one of the user IDs
@@ -183,6 +219,17 @@ mod imp {
                         })
                         .collect::<Vec<_>>();
                     row.voters().update(members);
+
+                    // Determine if this option has has an equal amount or
+                    // more votes then all other options in the poll
+                    // i.e. if it the winning option.
+                    row.set_winner(true);
+                    for votes in state.results().votes.values() {
+                        if votes.len() > state.results().votes[valid_option_id.as_str()].len() {
+                            row.set_winner(false);
+                            break;
+                        }
+                    }
                 } else {
                     warn!("Could not find option ID while creating row");
                 }
@@ -205,6 +252,12 @@ mod imp {
         fn set_disclosed(&self, disclosed: bool) {
             self.disclosed.set(disclosed);
             self.obj().notify_disclosed();
+        }
+
+        /// Set if the poll is finished or not.
+        fn set_finished(&self, finished: bool) {
+            self.finished.set(finished);
+            self.obj().notify_finished();
         }
 
         /// Set the user's selected option.
@@ -232,8 +285,8 @@ mod imp {
         fn set_total_votes(&self, answers: &HashMap<String, Vec<String>>) {
             let prev_total_votes = self.total_votes.get();
             self.total_votes.set(0);
-            // Return early if the vote is not disclosed
-            if !self.disclosed.get() {
+            // Return early if the vote is not disclosed or finished
+            if !self.disclosed.get() && !self.finished.get() {
                 return;
             }
 
@@ -266,16 +319,14 @@ mod imp {
 
             self.set_question(Some(results.question));
             self.set_disclosed(!matches!(results.kind, PollKind::Undisclosed));
+            self.set_finished(results.end_time.is_some());
             self.set_total_votes(&results.votes);
 
             // Display the winner + end date if the poll has been ended.
-            match results.end_time {
-                Some(end_time) => {
-                    self.end_timestamp
-                        .replace(Some(timestamp_to_date(end_time)));
-                    self.obj().notify_end_timestamp();
-                }
-                _ => {}
+            if let Some(end_time) = results.end_time {
+                self.end_timestamp
+                    .replace(Some(timestamp_to_date(end_time)));
+                self.obj().notify_end_timestamp();
             }
 
             let answers = results

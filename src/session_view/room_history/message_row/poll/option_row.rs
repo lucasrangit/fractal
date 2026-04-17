@@ -35,6 +35,12 @@ mod imp {
         /// Maximum number of voters the option can recieve
         #[property(get, set = Self::set_max_selections, explicit_notify)]
         max_selections: Cell<u32>,
+        /// If the poll is finished, and can no longer be voted on.
+        #[property(get, set = Self::set_finished, explicit_notify)]
+        finished: Cell<bool>,
+        /// If the option is one of the winners in the poll.
+        #[property(get, set = Self::set_winner, explicit_notify)]
+        winner: Cell<bool>,
     }
 
     #[glib::object_subclass]
@@ -109,6 +115,20 @@ mod imp {
                 &[("votes", &votes.to_string())],
             )
         }
+
+        /// Show check only if the poll has finished, and the current
+        /// poll is one of the winners in the poll.
+        #[template_callback]
+        fn is_winner(&self, _finished: bool, _winner: bool) -> bool {
+            self.finished.get() && self.winner.get()
+        }
+
+        /// Show results if the poll is disclosed, or has finished.
+        #[template_callback]
+        fn view_results(&self, _disclosed: bool, _finished: bool) -> bool {
+            self.disclosed.get() || self.finished.get()
+        }
+
         /// Set if the poll is disclosed or not.
         fn set_disclosed(&self, disclosed: bool) {
             if self.disclosed.get() == disclosed {
@@ -117,6 +137,26 @@ mod imp {
 
             self.disclosed.set(disclosed);
             self.obj().notify_disclosed();
+        }
+
+        /// Set if the poll has finished or not.
+        fn set_finished(&self, finished: bool) {
+            if self.finished.get() == finished {
+                return;
+            }
+
+            self.finished.set(finished);
+            self.obj().notify_finished();
+        }
+
+        /// Set if the option is the winner in the poll or not.
+        fn set_winner(&self, winner: bool) {
+            if self.winner.get() == winner {
+                return;
+            }
+
+            self.winner.set(winner);
+            self.obj().notify_winner();
         }
 
         /// Select the poll when it is activated using the keyboard

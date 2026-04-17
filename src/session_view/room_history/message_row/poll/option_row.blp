@@ -10,8 +10,11 @@ template $ContentPollOptionRow: ListBoxRow {
     "poll-row",
   ]
 
+  activatable: bind template.finished inverted;
+
   child: Box {
     orientation: vertical;
+    valign: center;
     spacing: 6;
 
     Box {
@@ -19,6 +22,7 @@ template $ContentPollOptionRow: ListBoxRow {
         valign: center;
         halign: start;
         tooltip-text: bind option_label.label;
+        visible: bind template.finished inverted;
       }
 
       Box title_box {
@@ -29,20 +33,32 @@ template $ContentPollOptionRow: ListBoxRow {
           "title",
         ]
 
-        Label option_label {
-          wrap: true;
-          wrap-mode: word_char;
-          xalign: 0;
+        Box {
           hexpand: true;
-          valign: center;
-          ellipsize: none;
-          mnemonic-widget: template;
-          label: bind template.poll_option as <$ContentPollOption>.answer as <string>;
+          spacing: 6;
+
+          Label option_label {
+            wrap: true;
+            wrap-mode: word_char;
+            xalign: 0;
+            valign: center;
+            ellipsize: none;
+            mnemonic-widget: template;
+            label: bind template.poll_option as <$ContentPollOption>.answer as <string>;
+          }
+
+          Image winner_icon {
+            valign: center;
+            halign: start;
+            visible: bind $is_winner(template.finished, template.winner);
+            icon-name: "circle-check-symbolic";
+            accessible-role: presentation;
+          }
         }
 
         Label vote_count_label {
           label: bind $format_count_label(template.voters as <$VoterList>.n-items);
-          visible: bind template.disclosed;
+          visible: bind $view_results(template.disclosed, template.finished);
           valign: center;
           xalign: 1;
 
@@ -55,11 +71,10 @@ template $ContentPollOptionRow: ListBoxRow {
 
     LevelBar {
       hexpand: true;
-      visible: bind template.disclosed;
+      visible: bind $view_results(template.disclosed, template.finished);
       min-value: 0;
       max-value: bind template.max-votes;
       value: bind template.voters as <$VoterList>.n-items;
     }
   };
 }
-
