@@ -1119,7 +1119,9 @@ fn show_in_timeline(any: &AnySyncTimelineEvent, rules: &RoomVersionRules) -> boo
                 )
             }
             AnySyncMessageLikeEvent::Sticker(SyncMessageLikeEvent::Original(_))
-            | AnySyncMessageLikeEvent::RoomEncrypted(SyncMessageLikeEvent::Original(_)) => true,
+            | AnySyncMessageLikeEvent::RoomEncrypted(SyncMessageLikeEvent::Original(_))
+            | AnySyncMessageLikeEvent::PollStart(_)
+            | AnySyncMessageLikeEvent::UnstablePollStart(_) => true,
             _ => false,
         },
         AnySyncTimelineEvent::State(AnySyncStateEvent::RoomMember(SyncStateEvent::Original(

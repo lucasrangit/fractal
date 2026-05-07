@@ -1,0 +1,88 @@
+using Gtk 4.0;
+
+template $ContentPollOptionRow: ListBoxRow {
+  accessibility {
+    labelled-by: option_label;
+    described-by: vote_count_label;
+  }
+
+  styles [
+    "poll-row",
+  ]
+
+  activatable: bind template.finished inverted;
+
+  child: Box {
+    orientation: vertical;
+    valign: center;
+    spacing: 6;
+
+    Box {
+      CheckButton check {
+        valign: center;
+        halign: start;
+        tooltip-text: bind option_label.label;
+        visible: bind template.finished inverted;
+      }
+
+      Box title_box {
+        valign: center;
+        hexpand: true;
+
+        styles [
+          "title",
+        ]
+
+        Box {
+          hexpand: true;
+          spacing: 6;
+
+          Label option_label {
+            wrap: true;
+            wrap-mode: word_char;
+            xalign: 0;
+            valign: center;
+            ellipsize: none;
+            mnemonic-widget: template;
+            label: bind template.poll_option as <$ContentPollOption>.answer as <string>;
+          }
+
+          Image winner_icon {
+            valign: center;
+            halign: start;
+            visible: bind $is_winner(template.finished, template.winner);
+            icon-name: "circle-check-symbolic";
+            accessible-role: presentation;
+          }
+        }
+
+        $OverlappingAvatars voter_avatars {
+          avatar-size: 20;
+          spacing: 2;
+          max-avatars: 5;
+          accessible-role: presentation;
+          visible: bind $view_results(template.disclosed, template.finished) as <bool>;
+        }
+
+        Label vote_count_label {
+          label: bind $format_count_label(template.voters as <$VoterList>.n-items);
+          visible: bind $view_results(template.disclosed, template.finished);
+          valign: center;
+          xalign: 1;
+
+          styles [
+            "dimmed",
+          ]
+        }
+      }
+    }
+
+    LevelBar {
+      hexpand: true;
+      visible: bind $view_results(template.disclosed, template.finished);
+      min-value: 0;
+      max-value: bind template.max-votes;
+      value: bind template.voters as <$VoterList>.n-items;
+    }
+  };
+}
