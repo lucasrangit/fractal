@@ -6,7 +6,7 @@ use ruma::{
     OwnedRoomAliasId, OwnedRoomId,
     api::client::{room::get_summary, space::get_hierarchy},
     assign,
-    room::{JoinRuleSummary, RoomSummary},
+    room::{JoinRuleSummary, RoomSummary, RoomType},
     uint,
 };
 use tracing::{debug, warn};
@@ -53,6 +53,9 @@ mod imp {
         /// The topic of this room.
         #[property(get)]
         topic: RefCell<Option<String>>,
+        /// The type of this room.
+        // Not a Property because it's a Ruma enum
+        room_type: RefCell<Option<RoomType>>,
         /// The linkified topic of this room.
         ///
         /// This is the string that should be used in the interface when markup
@@ -270,6 +273,18 @@ mod imp {
             self.obj().notify_loading_state();
         }
 
+        pub(super) fn set_room_type(&self, room_type: Option<RoomType>) {
+            if *self.room_type.borrow() == room_type {
+                return;
+            }
+
+            self.room_type.replace(room_type);
+        }
+
+        pub(super) fn room_type(&self) -> Option<RoomType> {
+            self.room_type.borrow().clone()
+        }
+
         /// Set the room data.
         pub(super) fn set_data(&self, data: RoomSummary) {
             self.set_room_id(data.room_id);
@@ -278,6 +293,7 @@ mod imp {
             self.set_topic(data.topic.into_clean_string());
             self.set_joined_members_count(data.num_joined_members.try_into().unwrap_or(u32::MAX));
             self.set_join_rule(&data.join_rule);
+            self.set_room_type(data.room_type);
 
             if let Some(image) = self.obj().avatar_data().image() {
                 image.set_uri_and_info(data.avatar_url, None);
@@ -475,6 +491,11 @@ impl RemoteRoom {
     /// The canonical alias of this room.
     pub(crate) fn canonical_alias(&self) -> Option<OwnedRoomAliasId> {
         self.imp().canonical_alias()
+    }
+
+    /// The type of this room.
+    pub(crate) fn room_type(&self) -> Option<RoomType> {
+        self.imp().room_type()
     }
 
     /// Load the data of this room if it is considered to be stale.

@@ -2,7 +2,7 @@ using Gtk 4.0;
 using Adw 1;
 
 template $RoomPreviewDialog: $ToastableDialog {
-  title: _("Join a Room");
+  title: _("Join by Address");
   content-width: 480;
   content-height: 500;
 
@@ -36,7 +36,7 @@ template $RoomPreviewDialog: $ToastableDialog {
           max-width-chars: 20;
           justify: center;
           xalign: 0.5;
-          label: _("Join a Room");
+          label: _("Join by Address");
 
           styles [
             "title-2",
@@ -62,12 +62,20 @@ template $RoomPreviewDialog: $ToastableDialog {
               valign: center;
               spacing: 24;
 
+              $Avatar entry_avatar {
+                size: 128;
+                accessible-role: presentation;
+                data: $AvatarData {
+                  display-name: "#";
+                };
+              }
+
               Gtk.Label look_up_instructions {
                 wrap: true;
                 wrap-mode: word_char;
                 justify: center;
                 use-markup: true;
-                label: _("Enter an address or link to look up a room");
+                label: _("Enter an address or link to look up a room or space");
 
                 styles [
                   "body",
