@@ -1,0 +1,160 @@
+using Gtk 4.0;
+using Adw 1;
+
+menu space-menu-model {
+  section {
+    item {
+      label: _("Space _Details");
+      action: "space.details";
+      hidden-when: "action-disabled";
+    }
+
+    item {
+      label: _("_Invite New Members…");
+      action: "space.invite-members";
+      hidden-when: "action-disabled";
+    }
+  }
+
+  section {
+    item {
+      label: _("_Leave Space");
+      action: "space.leave";
+      hidden-when: "action-disabled";
+    }
+
+    item {
+      label: _("Re_join Space");
+      action: "space.join";
+      hidden-when: "action-disabled";
+    }
+
+    item {
+      label: _("_Forget Space");
+      action: "space.forget";
+      hidden-when: "action-disabled";
+    }
+  }
+}
+
+template $ContentSpace: Adw.Bin {
+  vexpand: true;
+  hexpand: true;
+
+  Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar header_bar {
+      show-title: false;
+
+      [end]
+      Gtk.MenuButton space_menu {
+        valign: center;
+        icon-name: "menu-secondary-symbolic";
+        menu-model: space-menu-model;
+        tooltip-text: _("Space Menu");
+      }
+    }
+
+    content: Gtk.Box {
+      orientation: vertical;
+
+      Adw.Banner {
+        title: _("Fractal doesn’t fully support spaces yet. Use another client to explore them.");
+        revealed: true;
+      }
+
+      Gtk.ScrolledWindow {
+        vexpand: true;
+        hscrollbar-policy: never;
+
+        child: Adw.Clamp {
+          maximum-size: 444;
+          tightening-threshold: 300;
+          vexpand: true;
+          margin-top: 24;
+          margin-bottom: 24;
+          margin-start: 24;
+          margin-end: 24;
+
+          child: Gtk.Box {
+            valign: center;
+            halign: center;
+            spacing: 24;
+            orientation: vertical;
+
+            $Avatar avatar {
+              size: 150;
+              data: bind template.room as <$Room>.avatar-data;
+              accessible-role: "presentation";
+            }
+
+            Gtk.Box {
+              orientation: vertical;
+              spacing: 12;
+
+              Gtk.Label display_name {
+                ellipsize: end;
+                label: bind template.room as <$Room>.display-name;
+
+                styles [
+                  "invite-room-name",
+                ]
+              }
+
+              Gtk.Label room_alias {
+                wrap: true;
+                wrap-mode: word_char;
+                justify: center;
+                label: bind template.room as <$Room>.aliases as <$RoomAliases>.alias-string;
+
+                styles [
+                  "dimmed",
+                ]
+              }
+            }
+
+            Gtk.Label room_topic {
+              wrap: true;
+              wrap-mode: word_char;
+              justify: center;
+              use-markup: true;
+              label: bind template.room as <$Room>.topic-linkified;
+
+              styles [
+                "body",
+              ]
+            }
+
+            Gtk.Box room_members_box {
+              halign: center;
+              spacing: 6;
+
+              Gtk.Image {
+                icon-name: "users-symbolic";
+                accessible-role: presentation;
+
+                styles [
+                  "dimmed",
+                ]
+              }
+
+              Gtk.Label room_members_count {}
+            }
+
+            // Gtk.Label {
+            //   halign: center;
+            //   justify: center;
+            //   wrap: true;
+            //   wrap-mode: word_char;
+            //   label: _("Fractal doesn’t fully support spaces yet. Use another client to explore them.");
+
+            //   styles [
+            //     "body",
+            //   ]
+            // }
+          };
+        };
+      }
+    };
+  }
+}

@@ -1,6 +1,7 @@
 use adw::{prelude::*, subclass::prelude::*};
 use gettextrs::gettext;
 use gtk::{glib, glib::clone};
+use ruma::room::RoomType;
 
 use super::ToastableDialog;
 use crate::{
@@ -34,11 +35,15 @@ mod imp {
         #[template_child]
         entry_page: TemplateChild<gtk::Box>,
         #[template_child]
+        entry_avatar: TemplateChild<Avatar>,
+        #[template_child]
         search_entry: TemplateChild<gtk::SearchEntry>,
         #[template_child]
         look_up_btn: TemplateChild<LoadingButton>,
         #[template_child]
         room_avatar: TemplateChild<Avatar>,
+        #[template_child]
+        heading: TemplateChild<gtk::Label>,
         #[template_child]
         room_name: TemplateChild<gtk::Label>,
         #[template_child]
@@ -344,11 +349,17 @@ mod imp {
             let room_list_info = room.room_list_info();
 
             let label = if room_list_info.local_room().is_some() {
-                gettext("View")
+                if matches!(room.room_type(), Some(RoomType::Space)) {
+                    gettext("View Space")
+                } else {
+                    gettext("View Room")
+                }
             } else if room.can_knock() {
                 gettext("Request an Invite")
+            } else if matches!(room.room_type(), Some(RoomType::Space)) {
+                gettext("Join Space")
             } else {
-                gettext("Join")
+                gettext("Join Room")
             };
             self.view_or_join_btn.set_content_label(label);
             self.view_or_join_btn

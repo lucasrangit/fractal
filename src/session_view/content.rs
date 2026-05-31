@@ -1,7 +1,7 @@
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::{glib, glib::clone};
 
-use super::{Explore, Invite, InviteRequest, RoomHistory};
+use super::{ContentSpace, Explore, Invite, InviteRequest, RoomHistory};
 use crate::{
     identity_verification_view::IdentityVerificationView,
     session::{
@@ -25,6 +25,8 @@ enum ContentPage {
     Explore,
     /// The selected identity verification.
     Verification,
+    /// A view of rooms within a Space.
+    Space,
 }
 
 impl ContentPage {
@@ -37,6 +39,7 @@ impl ContentPage {
             Self::Invite => "invite",
             Self::Explore => "explore",
             Self::Verification => "verification",
+            Self::Space => "space",
         }
     }
 
@@ -51,6 +54,7 @@ impl ContentPage {
             "invite" => Self::Invite,
             "explore" => Self::Explore,
             "verification" => Self::Verification,
+            "space" => Self::Space,
             _ => panic!("Unknown ContentPage: {name}"),
         }
     }
@@ -85,6 +89,8 @@ mod imp {
         verification_page: TemplateChild<adw::ToolbarView>,
         #[template_child]
         verification_page_header_bar: TemplateChild<adw::HeaderBar>,
+        #[template_child]
+        space: TemplateChild<ContentSpace>,
         #[template_child]
         identity_verification_widget: TemplateChild<IdentityVerificationView>,
         /// The current session.
@@ -247,6 +253,14 @@ mod imp {
             };
 
             if let Some(room) = item.downcast_ref::<Room>() {
+                // Ignore categories for Spaces so we always render them correctly. While a
+                // Space *could* have the Space category, if it's been Left,
+                // it'll have that instead.
+                if room.matrix_room().is_space() {
+                    self.space.set_room(Some(room.clone()));
+                    self.set_visible_page(ContentPage::Space);
+                    return;
+                }
                 match room.category() {
                     RoomCategory::Knocked => {
                         self.invite_request.set_room(Some(room.clone()));
@@ -281,7 +295,7 @@ mod imp {
         }
 
         /// All the header bars of the children of the content.
-        pub(super) fn header_bars(&self) -> [&adw::HeaderBar; 6] {
+        pub(super) fn header_bars(&self) -> [&adw::HeaderBar; 7] {
             [
                 &self.empty_page_header_bar,
                 self.room_history.header_bar(),
@@ -289,6 +303,7 @@ mod imp {
                 self.invite.header_bar(),
                 self.explore.header_bar(),
                 &self.verification_page_header_bar,
+                &self.space.header_bar(),
             ]
         }
     }
@@ -312,7 +327,7 @@ impl Content {
     }
 
     /// All the header bars of the children of the content.
-    pub(crate) fn header_bars(&self) -> [&adw::HeaderBar; 6] {
+    pub(crate) fn header_bars(&self) -> [&adw::HeaderBar; 7] {
         self.imp().header_bars()
     }
 }
