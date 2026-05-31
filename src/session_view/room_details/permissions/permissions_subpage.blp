@@ -207,7 +207,7 @@ template $RoomDetailsPermissionsSubpage: Adw.NavigationPage {
 
             $PowerLevelSelectionRow invite_row {
               // Translators: This is a verb.
-              title: _("Invite");
+              title: C_("permissions details page", "Invite");
               use-subtitle: true;
               permissions: bind template.permissions;
               selected-power-level-changed => $value_changed() swapped;
@@ -219,7 +219,7 @@ template $RoomDetailsPermissionsSubpage: Adw.NavigationPage {
 
             $PowerLevelSelectionRow kick_row {
               // Translators: As in, 'Kick room member'.
-              title: _("Kick");
+              title: C_("permissions details page", "Kick");
               use-subtitle: true;
               permissions: bind template.permissions;
               selected-power-level-changed => $value_changed() swapped;
@@ -231,7 +231,7 @@ template $RoomDetailsPermissionsSubpage: Adw.NavigationPage {
 
             $PowerLevelSelectionRow ban_row {
               // Translators: As in, 'Ban room member'.
-              title: _("Ban");
+              title: C_("permissions details page", "Ban");
               use-subtitle: true;
               permissions: bind template.permissions;
               selected-power-level-changed => $value_changed() swapped;
@@ -298,3 +298,4 @@ template $RoomDetailsPermissionsSubpage: Adw.NavigationPage {
     }
   };
 }
+
