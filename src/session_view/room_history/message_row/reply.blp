@@ -12,6 +12,10 @@ template $ContentMessageReply: Gtk.Grid {
       "quote",
     ]
 
+    Gtk.GestureClick {
+      released => $handle_related_content_click() swapped;
+    }
+
     accessibility {
       label: _("In Reply To");
     }

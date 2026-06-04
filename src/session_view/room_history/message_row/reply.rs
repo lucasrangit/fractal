@@ -1,7 +1,11 @@
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::glib;
+use matrix_sdk_ui::timeline::TimelineEventItemId;
+use ruma::OwnedEventId;
+use tracing::error;
 
 use crate::session::User;
+use crate::utils::matrix::ext_traits::TimelineEventItemIdExt;
 
 mod imp {
     use std::cell::{Cell, RefCell};
@@ -20,6 +24,7 @@ mod imp {
         related_content: TemplateChild<adw::Bin>,
         #[template_child]
         content: TemplateChild<adw::Bin>,
+        related_event_id: RefCell<Option<OwnedEventId>>,
         /// Whether to show the header of the related content.
         #[property(get, set = Self::set_show_related_content_header, explicit_notify)]
         show_related_content_header: Cell<bool>,
@@ -34,6 +39,7 @@ mod imp {
 
         fn class_init(klass: &mut Self::Class) {
             Self::bind_template(klass);
+            Self::bind_template_callbacks(klass);
         }
 
         fn instance_init(obj: &InitializingObject<Self>) {
@@ -53,7 +59,13 @@ mod imp {
     impl WidgetImpl for MessageReply {}
     impl GridImpl for MessageReply {}
 
+    #[gtk::template_callbacks]
     impl MessageReply {
+        /// Set the ID of the related event.
+        pub(super) fn set_related_event_id(&self, event_id: Option<OwnedEventId>) {
+            self.related_event_id.replace(event_id);
+        }
+
         /// Set whether to show the header of the related content.
         fn set_show_related_content_header(&self, show: bool) {
             if self.show_related_content_header.get() == show {
@@ -87,6 +99,24 @@ mod imp {
         pub(super) fn content(&self) -> &adw::Bin {
             self.content.as_ref()
         }
+
+        /// Handle a click on the replied-to content.
+        #[template_callback]
+        fn handle_related_content_click(&self) {
+            let Some(event_id) = self.related_event_id.borrow().clone() else {
+                return;
+            };
+            if self
+                .obj()
+                .activate_action(
+                    "room-history.scroll-to-event",
+                    Some(&TimelineEventItemId::EventId(event_id).to_variant()),
+                )
+                .is_err()
+            {
+                error!("Could not activate `room-history.scroll-to-event` action");
+            }
+        }
     }
 }
 
@@ -105,6 +135,11 @@ impl MessageReply {
     /// Set the sender of the replied-to event.
     pub(crate) fn set_related_content_sender(&self, user: &User) {
         self.imp().set_related_content_sender(user);
+    }
+
+    /// Set the ID of the related event.
+    pub(crate) fn set_related_event_id(&self, event_id: Option<OwnedEventId>) {
+        self.imp().set_related_event_id(event_id);
     }
 
     /// The widget containing the replied-to content.
