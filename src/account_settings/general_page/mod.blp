@@ -19,6 +19,22 @@ template $AccountSettingsGeneralPage: Adw.PreferencesPage {
   }
 
   Adw.PreferencesGroup {
+    Adw.EntryRow libretranslate_url {
+      title: _("LibreTranslate URL");
+      subtitle: _("The API URL for the self-hosted LibreTranslate instance.");
+      changed => $libretranslate_url_changed() swapped;
+      entry-activated => $change_libretranslate_url() swapped;
+
+      [suffix]
+      $ActionButton libretranslate_url_button {
+        visible: false;
+        state: confirm;
+        clicked => $change_libretranslate_url() swapped;
+      }
+    }
+  }
+
+  Adw.PreferencesGroup {
     Adw.EntryRow display_name {
       title: _("Name");
       selectable: false;

@@ -216,6 +216,8 @@ impl RoomListMetainfoInner {
 pub struct RoomMetainfo {
     pub latest_activity: u64,
     pub is_read: bool,
+    #[serde(default)]
+    pub auto_translate: bool,
 }
 
 impl RoomMetainfo {
@@ -234,6 +236,12 @@ impl RoomMetainfo {
         let is_read = room.is_read();
         if self.is_read != is_read {
             self.is_read = is_read;
+            has_changed = true;
+        }
+
+        let auto_translate = room.auto_translate();
+        if self.auto_translate != auto_translate {
+            self.auto_translate = auto_translate;
             has_changed = true;
         }
 
