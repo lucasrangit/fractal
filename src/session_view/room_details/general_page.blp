@@ -225,6 +225,16 @@ template $RoomDetailsGeneralPage: Adw.PreferencesPage {
     }
   }
 
+  Adw.PreferencesGroup translation_group {
+    title: _("Translation");
+
+    Adw.SwitchRow auto_translate {
+      title: _("Auto-translate messages");
+      subtitle: _("Automatically translate messages in foreign languages to the system language.");
+      active: bind template.room as <$Room>.auto-translate bidir;
+    }
+  }
+
   Adw.PreferencesGroup {
     title: _("Advanced Information");
 

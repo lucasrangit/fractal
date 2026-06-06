@@ -36,6 +36,7 @@ pub(crate) mod sourceview;
 pub(crate) mod string;
 mod template_callbacks;
 pub(crate) mod toast;
+pub(crate) mod translation;
 
 pub(crate) use self::{
     expression_list_model::ExpressionListModel,

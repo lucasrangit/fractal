@@ -233,6 +233,9 @@ mod imp {
         /// Whether this is a call room as defined by [MSC3417](https://github.com/matrix-org/matrix-spec-proposals/pull/3417)
         #[property(get = Self::is_call)]
         is_call: PhantomData<bool>,
+        /// Whether auto-translation is enabled for this room.
+        #[property(get, set = Self::set_auto_translate, explicit_notify)]
+        auto_translate: Cell<bool>,
     }
 
     #[glib::object_subclass]
@@ -321,10 +324,12 @@ mod imp {
             if let Some(RoomMetainfo {
                 latest_activity,
                 is_read,
+                auto_translate,
             }) = metainfo
             {
                 self.set_latest_activity(latest_activity);
                 self.set_is_read(is_read);
+                self.set_auto_translate(auto_translate);
 
                 self.update_highlight();
             }
@@ -1252,6 +1257,20 @@ mod imp {
         }
 
         /// Set the number of unread notifications of this room.
+        fn set_auto_translate(&self, auto_translate: bool) {
+            if self.auto_translate.get() == auto_translate {
+                return;
+            }
+
+            self.auto_translate.set(auto_translate);
+
+            if let Some(session) = self.session.upgrade() {
+                session.room_list().update_room_metainfo(self.obj().room_id().to_owned());
+            }
+
+            self.obj().notify_auto_translate();
+        }
+
         fn set_notification_count(&self, count: u64) {
             if self.notification_count.get() == count {
                 return;

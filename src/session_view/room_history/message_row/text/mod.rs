@@ -392,14 +392,31 @@ impl MessageText {
     /// It will detect if it should display the body or the formatted body.
     pub(crate) fn with_markup(
         &self,
-        formatted: Option<FormattedBody>,
-        body: String,
+        mut formatted: Option<FormattedBody>,
+        mut body: String,
         room: &Room,
         format: ContentFormat,
         detect_at_room: bool,
     ) {
-        self.imp()
-            .with_markup(formatted, body, room, format, detect_at_room);
+        if room.auto_translate() {
+            let room_clone = room.clone();
+            let self_clone = self.clone();
+            crate::spawn!(async move {
+                if let Some(mut f) = formatted.clone() {
+                    if let Some(t) = crate::utils::translation::translate_text(&f.body).await {
+                        f.body = t;
+                        formatted = Some(f);
+                    }
+                }
+                if let Some(t) = crate::utils::translation::translate_text(&body).await {
+                    body = t;
+                }
+                self_clone.imp().with_markup(formatted, body, &room_clone, format, detect_at_room);
+            });
+        } else {
+            self.imp()
+                .with_markup(formatted, body, room, format, detect_at_room);
+        }
     }
 
     /// Display the given emote for `sender`.

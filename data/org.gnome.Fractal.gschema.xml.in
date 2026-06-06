@@ -27,5 +27,10 @@
       <default>""</default>
       <summary>Current session</summary>
     </key>
+    <key name="libretranslate-url" type="s">
+      <default>""</default>
+      <summary>LibreTranslate URL</summary>
+      <description>The API URL for the self-hosted LibreTranslate instance.</description>
+    </key>
   </schema>
 </schemalist>

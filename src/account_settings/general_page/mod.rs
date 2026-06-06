@@ -40,6 +40,10 @@ mod imp {
         #[template_child]
         avatar: TemplateChild<EditableAvatar>,
         #[template_child]
+        libretranslate_url: TemplateChild<adw::EntryRow>,
+        #[template_child]
+        libretranslate_url_button: TemplateChild<ActionButton>,
+        #[template_child]
         display_name: TemplateChild<adw::EntryRow>,
         #[template_child]
         display_name_button: TemplateChild<ActionButton>,
@@ -122,6 +126,10 @@ mod imp {
 
             self.session.set(session.as_ref());
             self.obj().notify_session();
+
+            let settings = crate::Application::default().settings();
+            let url = settings.string("libretranslate-url");
+            self.libretranslate_url.set_text(&url);
 
             let Some(session) = session else {
                 return;
@@ -447,6 +455,25 @@ mod imp {
                     }
                 }
             }
+        }
+
+        /// Update the view when the LibreTranslate URL changes.
+        #[template_callback]
+        fn libretranslate_url_changed(&self) {
+            self.libretranslate_url_button.set_visible(true);
+        }
+
+        /// Save the LibreTranslate URL.
+        #[template_callback]
+        fn change_libretranslate_url(&self) {
+            let entry = &self.libretranslate_url;
+            let url = entry.text().to_string();
+
+            let settings = crate::Application::default().settings();
+            let _ = settings.set_string("libretranslate-url", &url);
+
+            self.libretranslate_url_button.set_visible(false);
+            toast!(self.obj(), gettext("LibreTranslate URL saved"));
         }
 
         /// Update the view when the text of the display name changed.
